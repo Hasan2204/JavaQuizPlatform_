@@ -70,8 +70,8 @@ public class QuizRepository {
 
     public void addQuestion(long quizId, String text, List<String> options, int correctOption) {
         db.update(
-                "INSERT INTO questions(quiz_id,question_text,correct_option) VALUES(?,?,?)",
-                quizId, text, correctOption);
+                "INSERT INTO questions(quiz_id,question_text) VALUES(?,?)",
+                quizId, text);
         long questionId = db.queryForObject("SELECT LAST_INSERT_ID()", Long.class);
         for (int index = 0; index < options.size(); index++) {
             db.update(
