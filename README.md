@@ -98,7 +98,7 @@ $credential = [System.Management.Automation.PSCredential]::new('local', $secureP
 $env:DB_PASSWORD = $credential.GetNetworkCredential().Password
 ```
 
-On startup, the application creates these three demo users when their email addresses are not already in the database. Passwords are stored as BCrypt hashes. The example.com addresses are login IDs only, not Gmail mailboxes. A separate MySQL database on another computer gets the same demo logins the first time the application starts there. Existing accounts are never overwritten; if one of these email addresses already exists, its current password remains in effect. Override the credentials with the matching `QUIZCRAFT_*_EMAIL` and `QUIZCRAFT_*_PASSWORD` variables, or disable built-in demo accounts with `QUIZCRAFT_DEMO_ACCOUNTS=false` before deploying to a shared or public server.
+On startup, the application creates these three demo users or resets their demo password and role if those email addresses already exist. Passwords are stored as BCrypt hashes. The example.com addresses are login IDs only, not Gmail mailboxes. A separate MySQL database on another computer gets the same demo logins. Accounts configured through `QUIZCRAFT_*` environment variables are only inserted when their email is absent. Override the demo credentials with the matching email/password variables, or disable built-in demo accounts with `QUIZCRAFT_DEMO_ACCOUNTS=false` before deploying to a shared or public server.
 
 ## Run the application
 

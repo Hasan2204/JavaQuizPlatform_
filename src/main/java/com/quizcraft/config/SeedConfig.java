@@ -43,6 +43,7 @@ public class SeedConfig {
         String email = environment.getProperty(prefix + "_EMAIL");
         String password = environment.getProperty(prefix + "_PASSWORD");
         String name = environment.getProperty(prefix + "_NAME", defaultName);
+        boolean usingDemoDefaults = false;
 
         if (email == null && password == null) {
             if (!demoAccountsEnabled) {
@@ -50,6 +51,7 @@ public class SeedConfig {
             }
             email = demoEmail;
             password = demoPassword;
+            usingDemoDefaults = true;
         }
         if (email == null || password == null || password.isBlank()) {
             throw new IllegalStateException(prefix + "_EMAIL and " + prefix + "_PASSWORD must be configured together");
@@ -63,6 +65,13 @@ public class SeedConfig {
                     email,
                     encoder.encode(password),
                     role);
+        } else if (usingDemoDefaults) {
+            db.update(
+                    "UPDATE users SET name=?,password_hash=?,role=?,active=1 WHERE email=?",
+                    name,
+                    encoder.encode(password),
+                    role,
+                    email);
         }
     }
 }
