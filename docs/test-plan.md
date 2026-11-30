@@ -41,12 +41,13 @@ Use a disposable development database whose exported DDL has first been reconcil
 | CRE-02 | Creator | Read a quiz owned by another creator | Not found; no quiz details disclosed |
 | CRE-03 | Creator | Edit an owned quiz without attempts | Changes persist and status returns to `PENDING` |
 | CRE-04 | Creator | Edit a quiz owned by another creator | Not found; no quiz details disclosed |
-| CRE-05 | Creator | Edit a quiz that already has attempts | HTTP 409; existing questions remain unchanged |
+| CRE-05 | Creator | Edit a quiz that already has attempts | Save edits as a new pending quiz; retain the original quiz and attempt history |
 | CRE-06 | Creator/Admin | Submit a new or edited quiz for review | Creator save leaves it `PENDING`; admin can approve or reject |
-| CRE-07 | Creator | Archive a quiz | Not available; endpoint is not implemented |
+| CRE-07 | Creator | Delete an owned quiz | Hide it from quiz lists while retaining quiz and attempt rows for historical reports |
+| CRE-08 | Creator | Archive a quiz | No separate archive endpoint is implemented |
 | PAR-01 | Participant | List and open quizzes | Approved quizzes only; correct answers remain hidden |
 | PAR-02 | Participant | Submit one answer per question | Attempt and answer rows persist; result is calculated |
 | PAR-03 | Participant | Read another user's report | HTTP 403 |
 | TIME-01 | Participant | Submit after the deadline | Not implemented in the checked-in source; no server deadline or `EXPIRED` persistence exists |
 
-The local MySQL credential was later supplied and accepted. The three seeded demo accounts signed in successfully. A creator submission first failed because live MySQL stores correctness in `question_options.is_correct`; the authoring fix now matches that schema. A rollback-only MySQL smoke check verified quiz/question/option inserts and confirmed no rows persisted. Retest the full browser submission and admin approval flow. The checked-in SQL and participant attempt repository still differ from live MySQL. A desktop screenshot of the actual login page is in `docs/screenshots/quizcraft-login.jpg`. The responsive CSS received a source review at wide and narrow breakpoints; tablet and mobile browser interaction tests were not run.
+The local MySQL credential was later supplied and accepted. The three seeded demo accounts signed in successfully. A creator submission first failed because live MySQL stores correctness in `question_options.is_correct`; the authoring fix now matches that schema. A rollback-only MySQL smoke check verified quiz/question/option inserts and confirmed no rows persisted. Participant attempt queries now use the supplied ER schema; retest the full browser submission and admin approval flow. The checked-in SQL remains a legacy layout. A desktop screenshot of the actual login page is in `docs/screenshots/quizcraft-login.jpg`. The responsive CSS received a source review at wide and narrow breakpoints; tablet and mobile browser interaction tests were not run.

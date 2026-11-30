@@ -2,7 +2,7 @@
 
 QuizCraft is a Java web application for creating and taking quizzes. It pairs a Spring Boot REST API with a small HTML, CSS, and vanilla JavaScript interface, and uses MySQL through Spring JDBC.
 
-> **Schema note:** Read-only metadata inspection confirmed that the live MySQL tables follow the supplied ER diagram. The checked-in `database/schema.sql` is a legacy layout and does not match that database. Do not run it against an existing database. Quiz authoring now stores answer keys in `question_options.is_correct`; participant attempt persistence still needs schema alignment. See [database notes](docs/database.md).
+> **Schema note:** Read-only metadata inspection confirmed that the live MySQL tables follow the supplied ER diagram. The checked-in `database/schema.sql` is a legacy layout and does not match that database. Do not run it against an existing database. Quiz authoring and participant attempt persistence use the diagram's `question_options.is_correct` and `attempt_answers` fields. See [database notes](docs/database.md).
 
 ## Features in this checkout
 
@@ -10,8 +10,9 @@ QuizCraft is a Java web application for creating and taking quizzes. It pairs a 
 - Role checks for administrator, quiz creator, and participant API actions
 - Administrator access to the user list, platform statistics, and quiz approval or rejection
 - Quiz creation and editing by the authenticated creator account
+- Creator can hide/delete owned quizzes without erasing existing attempt history
 - Quiz changes return to `PENDING` for administrator review
-- Creator-scoped quiz listing and detail access; edits are blocked after attempts exist
+- Creator-scoped quiz listing and detail access; edits to quizzes with attempts create a pending copy and preserve history
 - Participant listing of approved quizzes, answer submission, and personal result history
 - Responsive login, dashboard, and quiz-taking pages
 
@@ -60,7 +61,7 @@ The provided ER image shows nine tables: `users`, `quizzes`, `questions`, `quest
 
 ![QuizCraft ER diagram](docs/QuizCraft_ER_Diagram.png)
 
-See [docs/database.md](docs/database.md) for the table and relationship summary and the differences found between the diagram and the checked-in SQL. The live database structure has not been re-read because the local MySQL server rejected the configured connection password.
+See [docs/database.md](docs/database.md) for the table and relationship summary and the differences found between the diagram and the checked-in SQL.
 
 ## Prerequisites
 

@@ -20,18 +20,18 @@ public class QuizRepository {
     }
 
     public List<Quiz> all(String status) {
-        String sql = "SELECT " + QUIZ_COLUMNS + " FROM quizzes q JOIN users u ON u.id=q.creator_id";
+        String sql = "SELECT " + QUIZ_COLUMNS + " FROM quizzes q JOIN users u ON u.id=q.creator_id WHERE COALESCE(q.status,'')<>'DELETED'";
         if (status == null || status.isBlank()) {
             sql += " ORDER BY q.id DESC";
             return db.query(sql, this::mapQuiz);
         }
-        sql += " WHERE q.status=? ORDER BY q.id DESC";
+        sql += " AND q.status=? ORDER BY q.id DESC";
         return db.query(sql, this::mapQuiz, status);
     }
 
     public Quiz one(long id) {
         List<Quiz> found = db.query(
-                "SELECT " + QUIZ_COLUMNS + " FROM quizzes q JOIN users u ON u.id=q.creator_id WHERE q.id=?",
+                "SELECT " + QUIZ_COLUMNS + " FROM quizzes q JOIN users u ON u.id=q.creator_id WHERE q.id=? AND COALESCE(q.status,'')<>'DELETED'",
                 this::mapQuiz,
                 id);
         return found.isEmpty() ? null : found.get(0);
@@ -92,7 +92,13 @@ public class QuizRepository {
     }
 
     @Transactional
-    public void updateWithQuestions(long quizId, CreateQuizRequest request) {
+    public UpdateOutcome updateWithQuestions(long quizId, long creatorId, CreateQuizRequest request) {
+        db.queryForObject("SELECT id FROM quizzes WHERE id=? FOR UPDATE", Long.class, quizId);
+        if (hasAttempts(quizId)) {
+            // Keep historical answers attached to their original question and option rows.
+            long copyId = createWithQuestions(creatorId, request);
+            return new UpdateOutcome(copyId, true);
+        }
         db.update(
                 "UPDATE quizzes SET title=?,description=?,duration_minutes=?,status='PENDING' WHERE id=?",
                 request.title().trim(),
@@ -109,6 +115,7 @@ public class QuizRepository {
         }
         db.update("DELETE FROM questions WHERE quiz_id=?", quizId);
         insertQuestions(quizId, request);
+        return new UpdateOutcome(quizId, false);
     }
 
     public boolean hasAttempts(long quizId) {
@@ -117,6 +124,10 @@ public class QuizRepository {
                 Integer.class,
                 quizId);
         return count != null && count > 0;
+    }
+
+    public void delete(long quizId) {
+        db.update("UPDATE quizzes SET status='DELETED' WHERE id=?", quizId);
     }
 
     private void insertQuestions(long quizId, CreateQuizRequest request) {
@@ -132,6 +143,8 @@ public class QuizRepository {
     }
 
     private record OptionRow(String text, boolean correct) {}
+
+    public record UpdateOutcome(long quizId, boolean createdCopy) {}
 
     public void status(long id, String status) {
         db.update("UPDATE quizzes SET status=? WHERE id=?", status, id);

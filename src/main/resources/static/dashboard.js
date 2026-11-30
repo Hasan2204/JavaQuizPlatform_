@@ -62,7 +62,7 @@ async function page(name) {
           <p>${escapeHtml(quiz.description || "No description provided.")}</p>
           <p class="muted">${Number(quiz.questionCount)} questions · ${Number(quiz.durationMinutes)} minutes</p>
           <span class="badge">${escapeHtml(quiz.status)}</span>
-          ${currentUser.role === "CREATOR" ? `<div class="actions"><button type="button" class="button-secondary" data-edit-quiz="${Number(quiz.id)}">Edit quiz</button><span class="muted approval-note">${quiz.status === "PENDING" ? "Waiting for admin review" : quiz.status === "REJECTED" ? "Edit and resubmit for review" : "Approved"}</span></div>` : ""}
+          ${currentUser.role === "CREATOR" ? `<div class="actions"><button type="button" class="button-secondary" data-edit-quiz="${Number(quiz.id)}">Edit quiz</button><button type="button" class="button-secondary" data-delete-quiz="${Number(quiz.id)}" data-quiz-title="${escapeHtml(quiz.title)}">Delete quiz</button><span class="muted approval-note">${quiz.status === "PENDING" ? "Waiting for admin review" : quiz.status === "REJECTED" ? "Edit and resubmit for review" : "Approved"}</span></div>` : ""}
           ${currentUser.role === "PARTICIPANT" ? `<button class="start-button" type="button" data-start="${Number(quiz.id)}">Start quiz</button>` : ""}
           ${currentUser.role === "ADMIN" && quiz.status === "PENDING" ? `
             <div class="actions">
@@ -76,6 +76,18 @@ async function page(name) {
         window.location.assign(`/quiz.html?id=${encodeURIComponent(button.dataset.start)}`);
       }));
       content.querySelectorAll("[data-status]").forEach((button) => button.addEventListener("click", () => reviewQuiz(button)));
+      content.querySelectorAll("[data-delete-quiz]").forEach((button) => button.addEventListener("click", async () => {
+        const title = button.dataset.quizTitle || "this quiz";
+        if (!window.confirm(`Delete “${title}”? It will be hidden from quiz lists. Existing attempts and reports will be kept.`)) return;
+        button.disabled = true;
+        try {
+          await api(`/api/quizzes/${encodeURIComponent(button.dataset.deleteQuiz)}`, { method: "DELETE" });
+          await page("quizzes");
+        } catch (error) {
+          button.disabled = false;
+          showError(error);
+        }
+      }));
       return;
     }
 
@@ -197,11 +209,16 @@ function bindQuizForm(form) {
     saveButton.disabled = true;
     message.textContent = "Saving and sending for admin review…";
     try {
-      await api(quizId ? `/api/quizzes/${encodeURIComponent(quizId)}` : "/api/quizzes", {
+      const result = await api(quizId ? `/api/quizzes/${encodeURIComponent(quizId)}` : "/api/quizzes", {
         method: quizId ? "PUT" : "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
+      if (result.createdCopy) {
+        message.textContent = `This quiz already has participant attempts. Your edits were saved as a new pending quiz (#${result.quizId}) so earlier results stay intact.`;
+        saveButton.textContent = "Saved for admin review";
+        return;
+      }
       await page("quizzes");
     } catch (error) {
       message.textContent = error.message;

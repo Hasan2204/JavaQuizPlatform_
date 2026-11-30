@@ -19,6 +19,7 @@ import java.util.List;
 import java.util.Map;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -135,12 +136,20 @@ public class ApiController {
         if (existing == null || existing.creatorId() != creator.id()) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Quiz not found");
         }
-        if (quizzes.hasAttempts(id)) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "A quiz with attempts cannot be edited");
-        }
         validateCorrectOptions(request);
-        quizzes.updateWithQuestions(id, request);
-        return Map.of("success", true, "quizId", id, "status", "PENDING");
+        var outcome = quizzes.updateWithQuestions(id, creator.id(), request);
+        return Map.of("success", true, "quizId", outcome.quizId(), "status", "PENDING", "createdCopy", outcome.createdCopy());
+    }
+
+    @DeleteMapping("/quizzes/{id}")
+    public Map<String, Boolean> delete(@PathVariable long id, HttpSession session) {
+        User creator = sessionUser(session);
+        var existing = quizzes.one(id);
+        if (!"CREATOR".equals(creator.role()) || existing == null || existing.creatorId() != creator.id()) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Quiz not found");
+        }
+        quizzes.delete(id);
+        return Map.of("success", true);
     }
 
     @PutMapping("/quizzes/{id}/status")
