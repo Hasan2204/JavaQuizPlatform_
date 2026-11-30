@@ -1,4 +1,3 @@
--- Account seeding is intentionally handled by SeedConfig using the
--- QUIZCRAFT_* environment variables. Do not add plaintext demo credentials here.
--- The checked-in schema.sql does not match the supplied ER diagram; no SQL seed
--- statements are safe to run until the schema has been verified and aligned.
+-- User seeding is handled by SeedConfig. See README.md for local demo logins and
+-- for environment-variable overrides. Do not add plaintext credentials here.
+-- This file intentionally contains no SQL seed statements.

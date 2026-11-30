@@ -6,6 +6,8 @@
 
 The checked-in `database/schema.sql` also defines nine tables, but its column layout differs materially from the supplied diagram and from parts of the Java repository code. Treat this document as a transcription of the supplied diagram, not a verified schema export.
 
+For a fresh local demo, `database/local-dev-schema.sql` creates the six core tables currently used by the application. It is a development setup script, not a migration or a full export of all nine diagram tables. Do not run it against a database that contains data.
+
 ## Tables shown in the supplied ER diagram
 
 | Table | Primary key | Important columns and foreign keys shown |

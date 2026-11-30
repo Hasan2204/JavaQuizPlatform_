@@ -71,11 +71,9 @@ See [docs/database.md](docs/database.md) for the table and relationship summary 
 
 ## Database setup
 
-1. Create or select the database named `quiz_platform_db`.
-2. For a new database, use a verified DDL export matching the supplied ER diagram; the checked-in legacy `database/schema.sql` is not suitable.
-3. Review and align that schema before importing it into a new development database.
+For a fresh local development database, import `database/local-dev-schema.sql` in MySQL Workbench or run it with the MySQL command-line client. It creates the core tables used by the current application. Do not run it against a database that contains data. The checked-in `database/schema.sql` is a legacy layout and is not compatible with the current repositories.
 
-`spring.sql.init.mode=never` disables automatic SQL initialization. The checked-in `database/schema.sql` is a legacy layout and is not a verified setup script for the schema in the ER image. Do not run it against the existing database. `database/seed.sql` is intentionally disabled for the same reason.
+The app does not initialize the database automatically. Keep `spring.sql.init.mode=never`; import the local schema once, then start the app with the MySQL password set in `DB_PASSWORD`.
 
 ## Environment variables
 
@@ -86,9 +84,10 @@ Set connection details in the process environment. Never put the real values in 
 | `DB_URL` | JDBC URL | `jdbc:mysql://localhost:3306/quiz_platform_db` |
 | `DB_USERNAME` | MySQL username | `root` |
 | `DB_PASSWORD` | MySQL password | Required |
-| `QUIZCRAFT_ADMIN_EMAIL` / `QUIZCRAFT_ADMIN_PASSWORD` | Optional initial admin account | Not seeded unless both are set |
-| `QUIZCRAFT_CREATOR_EMAIL` / `QUIZCRAFT_CREATOR_PASSWORD` | Optional initial creator account | Not seeded unless both are set |
-| `QUIZCRAFT_PARTICIPANT_EMAIL` / `QUIZCRAFT_PARTICIPANT_PASSWORD` | Optional initial participant account | Not seeded unless both are set |
+| `QUIZCRAFT_DEMO_ACCOUNTS` | Seed the built-in local demo accounts | `true` |
+| `QUIZCRAFT_ADMIN_EMAIL` / `QUIZCRAFT_ADMIN_PASSWORD` | Override the initial admin login | `admin@example.com` / `Admin123!` |
+| `QUIZCRAFT_CREATOR_EMAIL` / `QUIZCRAFT_CREATOR_PASSWORD` | Override the initial creator login | `creator@example.com` / `Creator123!` |
+| `QUIZCRAFT_PARTICIPANT_EMAIL` / `QUIZCRAFT_PARTICIPANT_PASSWORD` | Override the initial participant login | `participant@example.com` / `Participant123!` |
 | `QUIZCRAFT_ADMIN_NAME`, `QUIZCRAFT_CREATOR_NAME`, `QUIZCRAFT_PARTICIPANT_NAME` | Optional account display names | Role name |
 
 For PowerShell, enter the database password without saving it to a file:
@@ -99,11 +98,11 @@ $credential = [System.Management.Automation.PSCredential]::new('local', $secureP
 $env:DB_PASSWORD = $credential.GetNetworkCredential().Password
 ```
 
-Configure optional account emails and passwords in the same local shell if needed. The application BCrypt-hashes a configured password and inserts the account only when its email is absent. It does not replace existing accounts. No demo accounts or default passwords are supplied.
+On startup, the application creates these three demo users when their email addresses are not already in the database. Passwords are stored as BCrypt hashes. The example.com addresses are login IDs only, not Gmail mailboxes. A separate MySQL database on another computer gets the same demo logins the first time the application starts there. Existing accounts are never overwritten; if one of these email addresses already exists, its current password remains in effect. Override the credentials with the matching `QUIZCRAFT_*_EMAIL` and `QUIZCRAFT_*_PASSWORD` variables, or disable built-in demo accounts with `QUIZCRAFT_DEMO_ACCOUNTS=false` before deploying to a shared or public server.
 
 ## Run the application
 
-From the repository root, after the database schema and environment are ready:
+From the repository root, after importing `database/local-dev-schema.sql` and setting `DB_PASSWORD` for the MySQL server on that computer:
 
 ```powershell
 mvn clean test
@@ -128,7 +127,7 @@ Run `mvn clean test`. The current automated tests cover BCrypt login outcomes, s
 ## Known limitations
 
 - The local database could not be authenticated, so the live schema and any persistent data remain unverified.
-- The ER diagram does not match `database/schema.sql` or several repository queries. A schema export and compatibility review are required before a fresh installation or database-backed integration test.
+- `database/schema.sql` remains a legacy layout. `database/local-dev-schema.sql` supports the current core application on a fresh local database; it does not set up the unimplemented messaging and reminder flows.
 - The timer is not enforced by the server. The current attempt schema and repository do not record an expiry or `EXPIRED` status.
 - Quiz archive endpoints and the messaging, reminder, and leaderboard flows are absent from the current source.
 - The public Git remote could not be reached during this review, so its state and synchronization remain unchecked.
