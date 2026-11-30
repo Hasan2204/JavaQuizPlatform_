@@ -57,6 +57,22 @@ class ApiSessionInterceptorTest {
     }
 
     @Test
+    void creatorMayUpdateQuiz() throws Exception {
+        var request = request("PUT", "/api/quizzes/9", new User(2, "Creator", "creator@example.test", "CREATOR"));
+
+        assertTrue(interceptor.preHandle(request, new MockHttpServletResponse(), new Object()));
+    }
+
+    @Test
+    void participantCannotUpdateQuiz() throws Exception {
+        var request = request("PUT", "/api/quizzes/9", new User(3, "Learner", "learner@example.test", "PARTICIPANT"));
+        var response = new MockHttpServletResponse();
+
+        assertFalse(interceptor.preHandle(request, response, new Object()));
+        assertEquals(403, response.getStatus());
+    }
+
+    @Test
     void creatorCannotSubmitParticipantAttempt() throws Exception {
         var request = request("POST", "/api/attempts", new User(2, "Creator", "creator@example.test", "CREATOR"));
         var response = new MockHttpServletResponse();

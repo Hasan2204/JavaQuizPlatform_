@@ -102,8 +102,10 @@ public class ApiController {
 
     @GetMapping("/quizzes/{id}/questions")
     public List<Question> questions(@PathVariable long id, HttpSession session) {
-        quiz(id, session);
-        return quizzes.questions(id, false);
+        var visibleQuiz = quiz(id, session);
+        User viewer = sessionUser(session);
+        boolean includeAnswers = "CREATOR".equals(viewer.role()) && visibleQuiz.creatorId() == viewer.id();
+        return quizzes.questions(id, includeAnswers);
     }
 
     @GetMapping("/quizzes/{id}/questions/admin")
@@ -114,14 +116,31 @@ public class ApiController {
 
     @PostMapping("/quizzes")
     public Map<String, Object> create(@Valid @RequestBody CreateQuizRequest request, HttpSession session) {
-        for (var question : request.questions()) {
-            if (question.correctOption() >= question.options().size()) {
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Correct option is outside the option list");
-            }
-        }
+        validateCorrectOptions(request);
         long creatorId = sessionUser(session).id();
         long id = quizzes.createWithQuestions(creatorId, request);
-        return Map.of("success", true, "quizId", id);
+        return Map.of("success", true, "quizId", id, "status", "PENDING");
+    }
+
+    @PutMapping("/quizzes/{id}")
+    public Map<String, Object> update(
+            @PathVariable long id,
+            @Valid @RequestBody CreateQuizRequest request,
+            HttpSession session) {
+        User creator = sessionUser(session);
+        if (!"CREATOR".equals(creator.role())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Creator role required");
+        }
+        var existing = quizzes.one(id);
+        if (existing == null || existing.creatorId() != creator.id()) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Quiz not found");
+        }
+        if (quizzes.hasAttempts(id)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "A quiz with attempts cannot be edited");
+        }
+        validateCorrectOptions(request);
+        quizzes.updateWithQuestions(id, request);
+        return Map.of("success", true, "quizId", id, "status", "PENDING");
     }
 
     @PutMapping("/quizzes/{id}/status")
@@ -166,6 +185,14 @@ public class ApiController {
 
     private User sessionUser(HttpSession session) {
         return (User) session.getAttribute(ApiSessionInterceptor.USER_SESSION_ATTRIBUTE);
+    }
+
+    private void validateCorrectOptions(CreateQuizRequest request) {
+        for (var question : request.questions()) {
+            if (question.correctOption() >= question.options().size()) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Correct option is outside the option list");
+            }
+        }
     }
 
     private com.quizcraft.model.Models.Quiz requireQuiz(long id) {

@@ -43,6 +43,10 @@ public class ApiSessionInterceptor implements HandlerInterceptor {
             writeError(response, HttpServletResponse.SC_FORBIDDEN, "Creator role required");
             return false;
         }
+        if ("PUT".equals(method) && path.matches("/api/quizzes/\\d+") && !"CREATOR".equals(user.role())) {
+            writeError(response, HttpServletResponse.SC_FORBIDDEN, "Creator role required");
+            return false;
+        }
         if ("POST".equals(method) && "/api/attempts".equals(path) && !"PARTICIPANT".equals(user.role())) {
             writeError(response, HttpServletResponse.SC_FORBIDDEN, "Participant role required");
             return false;

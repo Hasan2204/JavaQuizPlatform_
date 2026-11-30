@@ -9,12 +9,13 @@ QuizCraft is a Java web application for creating and taking quizzes. It pairs a 
 - BCrypt password verification and server-side HTTP sessions
 - Role checks for administrator, quiz creator, and participant API actions
 - Administrator access to the user list, platform statistics, and quiz approval or rejection
-- Quiz creation by the authenticated creator account
-- Creator-scoped quiz listing and detail access
+- Quiz creation and editing by the authenticated creator account
+- Quiz changes return to `PENDING` for administrator review
+- Creator-scoped quiz listing and detail access; edits are blocked after attempts exist
 - Participant listing of approved quizzes, answer submission, and personal result history
 - Responsive login, dashboard, and quiz-taking pages
 
-Quiz editing, archiving, messaging, reminders, a leaderboard, and server-enforced attempt deadlines are not implemented in the checked-in source. The browser shows quiz duration as information; it does not enforce a timer. These limits are described in [the review notes](docs/test-plan.md).
+Quiz archiving, messaging, reminders, a leaderboard, and server-enforced attempt deadlines are not implemented in the checked-in source. The browser shows quiz duration as information; it does not enforce a timer. These limits are described in [the review notes](docs/test-plan.md).
 
 ## Technology stack
 
@@ -32,7 +33,7 @@ Quiz editing, archiving, messaging, reminders, a leaderboard, and server-enforce
 | Role | Available API permissions |
 |---|---|
 | Admin | List users, read platform statistics, approve or reject quizzes, read quiz questions with answer keys |
-| Quiz Creator | Create quizzes; list and read quizzes owned by the signed-in creator |
+| Quiz Creator | Create and edit owned quizzes; submit changes for administrator approval |
 | Participant | List approved quizzes, read approved quiz questions, submit answers, and read their own results |
 
 The API checks the role and session on the server. The browser does not store a user identity in `localStorage`. A session cookie is `HttpOnly` and uses `SameSite=Lax`.
@@ -128,7 +129,7 @@ Run `mvn clean test`. The current automated tests cover BCrypt login outcomes, s
 - The local database could not be authenticated, so the live schema and any persistent data remain unverified.
 - The ER diagram does not match `database/schema.sql` or several repository queries. A schema export and compatibility review are required before a fresh installation or database-backed integration test.
 - The timer is not enforced by the server. The current attempt schema and repository do not record an expiry or `EXPIRED` status.
-- Quiz edit/archive endpoints and the messaging, reminder, and leaderboard flows are absent from the current source.
+- Quiz archive endpoints and the messaging, reminder, and leaderboard flows are absent from the current source.
 - The public Git remote could not be reached during this review, so its state and synchronization remain unchecked.
 
 ## Team contributions

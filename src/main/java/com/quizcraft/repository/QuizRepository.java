@@ -1,18 +1,137 @@
 package com.quizcraft.repository;
-import com.quizcraft.model.Models.*;
+
+import com.quizcraft.model.Models.CreateQuizRequest;
+import com.quizcraft.model.Models.Question;
+import com.quizcraft.model.Models.Quiz;
+import java.util.List;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
-import java.util.*;
-@Repository public class QuizRepository{
- private final JdbcTemplate db; public QuizRepository(JdbcTemplate db){this.db=db;}
- public List<Quiz> all(String status){String s="SELECT q.id,q.title,q.description,q.duration_minutes,q.status,q.creator_id,u.name,(SELECT COUNT(*) FROM questions z WHERE z.quiz_id=q.id) FROM quizzes q JOIN users u ON u.id=q.creator_id";if(status==null||status.isBlank())s+=" ORDER BY q.id DESC";else s+=" WHERE q.status=? ORDER BY q.id DESC";var mapper=(org.springframework.jdbc.core.RowMapper<Quiz>)(r,n)->new Quiz(r.getLong(1),r.getString(2),r.getString(3),r.getInt(4),r.getString(5),r.getLong(6),r.getString(7),r.getInt(8));return status==null||status.isBlank()?db.query(s,mapper):db.query(s,mapper,status);}
- public Quiz one(long id){var x=db.query("SELECT q.id,q.title,q.description,q.duration_minutes,q.status,q.creator_id,u.name,(SELECT COUNT(*) FROM questions z WHERE z.quiz_id=q.id) FROM quizzes q JOIN users u ON u.id=q.creator_id WHERE q.id=?",(r,n)->new Quiz(r.getLong(1),r.getString(2),r.getString(3),r.getInt(4),r.getString(5),r.getLong(6),r.getString(7),r.getInt(8)),id);return x.isEmpty()?null:x.get(0);}
- public List<Question> questions(long id,boolean answers){var qs=db.query("SELECT id,quiz_id,question_text,correct_option FROM questions WHERE quiz_id=? ORDER BY id",(r,n)->new Question(r.getLong(1),r.getLong(2),r.getString(3),List.of(),answers?r.getInt(4):-1),id);return qs.stream().map(q->{var o=db.query("SELECT option_text FROM question_options WHERE question_id=? ORDER BY option_order",(r,n)->r.getString(1),q.id());return new Question(q.id(),q.quizId(),q.questionText(),o,q.correctOption());}).toList();}
- public long create(long creator,String title,String desc,int duration){db.update("INSERT INTO quizzes(title,description,duration_minutes,status,creator_id) VALUES(?,?,?,'PENDING',?)",title,desc,duration,creator);return db.queryForObject("SELECT LAST_INSERT_ID()",Long.class);}
- public void addQuestion(long quiz,String text,List<String> options,int correct){db.update("INSERT INTO questions(quiz_id,question_text,correct_option) VALUES(?,?,?)",quiz,text,correct);long q=db.queryForObject("SELECT LAST_INSERT_ID()",Long.class);for(int i=0;i<options.size();i++)db.update("INSERT INTO question_options(question_id,option_order,option_text) VALUES(?,?,?)",q,i,options.get(i));}
- @Transactional public long createWithQuestions(long creator,CreateQuizRequest request){long quizId=create(creator,request.title().trim(),request.description()==null?"":request.description().trim(),request.durationMinutes());for(var question:request.questions())addQuestion(quizId,question.questionText().trim(),question.options(),question.correctOption());return quizId;}
- public void status(long id,String s){db.update("UPDATE quizzes SET status=? WHERE id=?",s,id);}
- public long count(){return db.queryForObject("SELECT COUNT(*) FROM quizzes",Long.class);}
- public long pending(){return db.queryForObject("SELECT COUNT(*) FROM quizzes WHERE status='PENDING'",Long.class);}
+
+@Repository
+public class QuizRepository {
+    private static final String QUIZ_COLUMNS = "q.id,q.title,q.description,q.duration_minutes,q.status,q.creator_id,u.name," +
+            "(SELECT COUNT(*) FROM questions z WHERE z.quiz_id=q.id)";
+
+    private final JdbcTemplate db;
+
+    public QuizRepository(JdbcTemplate db) {
+        this.db = db;
+    }
+
+    public List<Quiz> all(String status) {
+        String sql = "SELECT " + QUIZ_COLUMNS + " FROM quizzes q JOIN users u ON u.id=q.creator_id";
+        if (status == null || status.isBlank()) {
+            sql += " ORDER BY q.id DESC";
+            return db.query(sql, this::mapQuiz);
+        }
+        sql += " WHERE q.status=? ORDER BY q.id DESC";
+        return db.query(sql, this::mapQuiz, status);
+    }
+
+    public Quiz one(long id) {
+        List<Quiz> found = db.query(
+                "SELECT " + QUIZ_COLUMNS + " FROM quizzes q JOIN users u ON u.id=q.creator_id WHERE q.id=?",
+                this::mapQuiz,
+                id);
+        return found.isEmpty() ? null : found.get(0);
+    }
+
+    public List<Question> questions(long quizId, boolean includeAnswers) {
+        var questions = db.query(
+                "SELECT id,quiz_id,question_text,correct_option FROM questions WHERE quiz_id=? ORDER BY id",
+                (row, index) -> new Question(
+                        row.getLong(1), row.getLong(2), row.getString(3), List.of(),
+                        includeAnswers ? row.getInt(4) : -1),
+                quizId);
+        return questions.stream().map(question -> {
+            var options = db.query(
+                    "SELECT option_text FROM question_options WHERE question_id=? ORDER BY option_order",
+                    (row, index) -> row.getString(1),
+                    question.id());
+            return new Question(question.id(), question.quizId(), question.questionText(), options, question.correctOption());
+        }).toList();
+    }
+
+    public long create(long creatorId, String title, String description, int durationMinutes) {
+        db.update(
+                "INSERT INTO quizzes(title,description,duration_minutes,status,creator_id) VALUES(?,?,?,'PENDING',?)",
+                title, description, durationMinutes, creatorId);
+        return db.queryForObject("SELECT LAST_INSERT_ID()", Long.class);
+    }
+
+    public void addQuestion(long quizId, String text, List<String> options, int correctOption) {
+        db.update(
+                "INSERT INTO questions(quiz_id,question_text,correct_option) VALUES(?,?,?)",
+                quizId, text, correctOption);
+        long questionId = db.queryForObject("SELECT LAST_INSERT_ID()", Long.class);
+        for (int index = 0; index < options.size(); index++) {
+            db.update(
+                    "INSERT INTO question_options(question_id,option_order,option_text) VALUES(?,?,?)",
+                    questionId, index, options.get(index));
+        }
+    }
+
+    @Transactional
+    public long createWithQuestions(long creatorId, CreateQuizRequest request) {
+        long quizId = create(
+                creatorId,
+                request.title().trim(),
+                request.description() == null ? "" : request.description().trim(),
+                request.durationMinutes());
+        insertQuestions(quizId, request);
+        return quizId;
+    }
+
+    @Transactional
+    public void updateWithQuestions(long quizId, CreateQuizRequest request) {
+        db.update(
+                "UPDATE quizzes SET title=?,description=?,duration_minutes=?,status='PENDING' WHERE id=?",
+                request.title().trim(),
+                request.description() == null ? "" : request.description().trim(),
+                request.durationMinutes(),
+                quizId);
+
+        List<Long> questionIds = db.query(
+                "SELECT id FROM questions WHERE quiz_id=?",
+                (row, index) -> row.getLong(1),
+                quizId);
+        for (Long questionId : questionIds) {
+            db.update("DELETE FROM question_options WHERE question_id=?", questionId);
+        }
+        db.update("DELETE FROM questions WHERE quiz_id=?", quizId);
+        insertQuestions(quizId, request);
+    }
+
+    public boolean hasAttempts(long quizId) {
+        Integer count = db.queryForObject(
+                "SELECT COUNT(*) FROM quiz_attempts WHERE quiz_id=?",
+                Integer.class,
+                quizId);
+        return count != null && count > 0;
+    }
+
+    private void insertQuestions(long quizId, CreateQuizRequest request) {
+        for (var question : request.questions()) {
+            addQuestion(quizId, question.questionText().trim(), question.options(), question.correctOption());
+        }
+    }
+
+    private Quiz mapQuiz(java.sql.ResultSet row, int index) throws java.sql.SQLException {
+        return new Quiz(
+                row.getLong(1), row.getString(2), row.getString(3), row.getInt(4), row.getString(5),
+                row.getLong(6), row.getString(7), row.getInt(8));
+    }
+
+    public void status(long id, String status) {
+        db.update("UPDATE quizzes SET status=? WHERE id=?", status, id);
+    }
+
+    public long count() {
+        return db.queryForObject("SELECT COUNT(*) FROM quizzes", Long.class);
+    }
+
+    public long pending() {
+        return db.queryForObject("SELECT COUNT(*) FROM quizzes WHERE status='PENDING'", Long.class);
+    }
 }

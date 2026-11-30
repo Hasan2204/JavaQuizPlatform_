@@ -62,6 +62,24 @@ button:disabled { cursor: wait; opacity: .65; }
 .table th { white-space: nowrap; }
 .empty-state { padding: 18px 4px; color: #687187; }
 .error-panel { border-color: #fecaca; }
+.panel-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 18px; }
+.panel-heading h2, .panel-heading h3 { margin: 0; }
+.panel-heading p { margin: 6px 0 0; }
+.approval-note { align-self: center; font-size: 13px; text-align: right; }
+.quiz-form-panel form { display: grid; gap: 16px; }
+.quiz-form-panel form > label, .question-editor > label { display: grid; gap: 7px; color: #343d52; font-weight: 650; }
+.quiz-form-panel input, .quiz-form-panel textarea, .quiz-form-panel select { width: 100%; min-width: 0; padding: 11px 12px; border: 1px solid #d9dee8; border-radius: 9px; background: #fff; color: #182033; font: inherit; font-weight: 400; }
+.quiz-form-panel textarea { min-height: 84px; resize: vertical; }
+.quiz-form-panel input:focus, .quiz-form-panel textarea:focus, .quiz-form-panel select:focus { outline: 3px solid #a5b4fc; outline-offset: 1px; border-color: #6366f1; }
+.question-heading { margin: 8px 0 0; }
+.question-editor { display: grid; gap: 14px; min-width: 0; margin: 0 0 16px; padding: 18px; border: 1px solid #e0e5ee; border-radius: 12px; }
+.question-editor legend { padding: 0 6px; color: #4338ca; font-weight: 750; }
+.option-editor-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.option-editor { display: flex; align-items: end; gap: 8px; min-width: 0; }
+.option-editor label { display: grid; flex: 1; gap: 6px; min-width: 0; color: #586278; font-size: 14px; }
+.icon-button { padding: 9px 11px; font-size: 13px; }
+.question-tools { display: flex; align-items: end; gap: 16px; flex-wrap: wrap; }
+.question-tools label { display: grid; gap: 6px; min-width: 170px; color: #586278; font-size: 14px; }
 
 .quiz-page { min-height: 100vh; }
 .quiz { min-height: 100vh; }
@@ -94,6 +112,9 @@ button:disabled { cursor: wait; opacity: .65; }
   .sidebar .logout { align-self: flex-start; margin-top: 8px; }
   .dashboard-main { padding: 22px 16px; }
   .page-header { align-items: flex-start; }
+  .panel-heading { align-items: flex-start; flex-wrap: wrap; }
+  .option-editor-list { grid-template-columns: 1fr; }
+  .question-editor { padding: 14px; }
   .quiz-header { align-items: flex-start; flex-wrap: wrap; padding: 16px; }
   .quiz-header > div { flex: 1 1 100%; order: 2; }
   .quiz-header .pill { order: 3; }
