@@ -1,22 +1,178 @@
 package com.quizcraft.controller;
-import com.quizcraft.model.Models.*;
-import com.quizcraft.repository.*;
+
+import com.quizcraft.config.ApiSessionInterceptor;
+import com.quizcraft.model.Models.CreateQuizRequest;
+import com.quizcraft.model.Models.LoginRequest;
+import com.quizcraft.model.Models.LoginResponse;
+import com.quizcraft.model.Models.Question;
+import com.quizcraft.model.Models.Result;
+import com.quizcraft.model.Models.SubmitAttemptRequest;
+import com.quizcraft.model.Models.User;
+import com.quizcraft.repository.AttemptRepository;
+import com.quizcraft.repository.QuizRepository;
+import com.quizcraft.repository.UserRepository;
 import com.quizcraft.service.AuthService;
-import org.springframework.web.bind.annotation.*;
-import java.util.*;
-@RestController @RequestMapping("/api") @CrossOrigin
-public class ApiController{
- private final AuthService auth; private final UserRepository users; private final QuizRepository quizzes; private final AttemptRepository attempts;
- public ApiController(AuthService a,UserRepository u,QuizRepository q,AttemptRepository at){auth=a;users=u;quizzes=q;attempts=at;}
- @PostMapping("/auth/login") public LoginResponse login(@RequestBody LoginRequest r){return auth.login(r.email(),r.password());}
- @GetMapping("/users") public List<User> users(){return users.all();}
- @GetMapping("/quizzes") public List<Quiz> quizzes(@RequestParam(required=false)String status){return quizzes.all(status);}
- @GetMapping("/quizzes/{id}") public Quiz quiz(@PathVariable long id){return quizzes.one(id);}
- @GetMapping("/quizzes/{id}/questions") public List<Question> questions(@PathVariable long id){return quizzes.questions(id,false);}
- @GetMapping("/quizzes/{id}/questions/admin") public List<Question> adminQuestions(@PathVariable long id){return quizzes.questions(id,true);}
- @PostMapping("/quizzes") public Map<String,Object> create(@RequestBody Map<String,Object> b){long cid=((Number)b.get("creatorId")).longValue();long id=quizzes.create(cid,(String)b.get("title"),(String)b.getOrDefault("description",""),((Number)b.getOrDefault("durationMinutes",15)).intValue());@SuppressWarnings("unchecked")var qs=(List<Map<String,Object>>)b.getOrDefault("questions",List.of());for(var q:qs){@SuppressWarnings("unchecked")var o=(List<String>)q.get("options");quizzes.addQuestion(id,(String)q.get("questionText"),o,((Number)q.get("correctOption")).intValue());}return Map.of("success",true,"quizId",id);}
- @PutMapping("/quizzes/{id}/status") public Map<String,Object> status(@PathVariable long id,@RequestBody Map<String,String>b){quizzes.status(id,b.get("status"));return Map.of("success",true);}
- @PostMapping("/attempts") public Result submit(@RequestBody Map<String,Object>b){@SuppressWarnings("unchecked")var a=((List<Number>)b.get("answers")).stream().map(Number::intValue).toList();return attempts.submit(((Number)b.get("userId")).longValue(),((Number)b.get("quizId")).longValue(),a);}
- @GetMapping("/attempts/user/{id}") public List<Result> results(@PathVariable long id){return attempts.byUser(id);}
- @GetMapping("/admin/stats") public Map<String,Long> stats(){return Map.of("users",users.count(),"quizzes",quizzes.count(),"pending",quizzes.pending(),"attempts",attempts.count());}
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpSession;
+import jakarta.validation.Valid;
+import java.util.List;
+import java.util.Map;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
+
+@RestController
+@RequestMapping("/api")
+public class ApiController {
+    private final AuthService auth;
+    private final UserRepository users;
+    private final QuizRepository quizzes;
+    private final AttemptRepository attempts;
+
+    public ApiController(AuthService auth, UserRepository users, QuizRepository quizzes, AttemptRepository attempts) {
+        this.auth = auth;
+        this.users = users;
+        this.quizzes = quizzes;
+        this.attempts = attempts;
+    }
+
+    @PostMapping("/auth/login")
+    public LoginResponse login(@Valid @RequestBody LoginRequest request, HttpServletRequest servletRequest) {
+        LoginResponse result = auth.login(request.email(), request.password());
+        if (result.success()) {
+            if (servletRequest.getSession(false) == null) {
+                servletRequest.getSession(true);
+            } else {
+                servletRequest.changeSessionId();
+            }
+            servletRequest.getSession().setAttribute(ApiSessionInterceptor.USER_SESSION_ATTRIBUTE, result.user());
+        }
+        return result;
+    }
+
+    @GetMapping("/auth/me")
+    public User currentUser(HttpSession session) {
+        return (User) session.getAttribute(ApiSessionInterceptor.USER_SESSION_ATTRIBUTE);
+    }
+
+    @PostMapping("/auth/logout")
+    public Map<String, Boolean> logout(HttpServletRequest request) {
+        HttpSession session = request.getSession(false);
+        if (session != null) {
+            session.invalidate();
+        }
+        return Map.of("success", true);
+    }
+
+    @GetMapping("/users")
+    public List<User> users() {
+        return users.all();
+    }
+
+    @GetMapping("/quizzes")
+    public List<com.quizcraft.model.Models.Quiz> quizzes(
+            @RequestParam(required = false) String status,
+            HttpSession session) {
+        User user = sessionUser(session);
+        String visibleStatus = "PARTICIPANT".equals(user.role()) ? "APPROVED" : status;
+        var visibleQuizzes = quizzes.all(visibleStatus);
+        return "CREATOR".equals(user.role())
+                ? visibleQuizzes.stream().filter(quiz -> quiz.creatorId() == user.id()).toList()
+                : visibleQuizzes;
+    }
+
+    @GetMapping("/quizzes/{id}")
+    public com.quizcraft.model.Models.Quiz quiz(@PathVariable long id, HttpSession session) {
+        var quiz = quizzes.one(id);
+        User viewer = sessionUser(session);
+        boolean hiddenFromParticipant = "PARTICIPANT".equals(viewer.role()) && !"APPROVED".equals(quiz == null ? null : quiz.status());
+        boolean ownedByAnotherCreator = "CREATOR".equals(viewer.role()) && (quiz == null || quiz.creatorId() != viewer.id());
+        if (quiz == null || hiddenFromParticipant || ownedByAnotherCreator) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Quiz not found");
+        }
+        return quiz;
+    }
+
+    @GetMapping("/quizzes/{id}/questions")
+    public List<Question> questions(@PathVariable long id, HttpSession session) {
+        quiz(id, session);
+        return quizzes.questions(id, false);
+    }
+
+    @GetMapping("/quizzes/{id}/questions/admin")
+    public List<Question> adminQuestions(@PathVariable long id) {
+        requireQuiz(id);
+        return quizzes.questions(id, true);
+    }
+
+    @PostMapping("/quizzes")
+    public Map<String, Object> create(@Valid @RequestBody CreateQuizRequest request, HttpSession session) {
+        for (var question : request.questions()) {
+            if (question.correctOption() >= question.options().size()) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Correct option is outside the option list");
+            }
+        }
+        long creatorId = sessionUser(session).id();
+        long id = quizzes.createWithQuestions(creatorId, request);
+        return Map.of("success", true, "quizId", id);
+    }
+
+    @PutMapping("/quizzes/{id}/status")
+    public Map<String, Boolean> status(@PathVariable long id, @RequestBody Map<String, String> body) {
+        String status = body.get("status");
+        if (!"APPROVED".equals(status) && !"REJECTED".equals(status)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Status must be APPROVED or REJECTED");
+        }
+        requireQuiz(id);
+        quizzes.status(id, status);
+        return Map.of("success", true);
+    }
+
+    @PostMapping("/attempts")
+    public Result submit(@Valid @RequestBody SubmitAttemptRequest request, HttpSession session) {
+        var quiz = requireQuiz(request.quizId());
+        if (!"APPROVED".equals(quiz.status())) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Quiz not found");
+        }
+        List<Question> questions = quizzes.questions(quiz.id(), false);
+        if (request.answers().size() != questions.size()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Provide one answer for each question");
+        }
+        for (int index = 0; index < questions.size(); index++) {
+            int selectedOption = request.answers().get(index);
+            if (selectedOption < 0 || selectedOption >= questions.get(index).options().size()) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Selected option is outside the option list");
+            }
+        }
+        return attempts.submit(sessionUser(session).id(), quiz.id(), request.answers());
+    }
+
+    @GetMapping("/attempts/user/{id}")
+    public List<Result> results(@PathVariable long id) {
+        return attempts.byUser(id);
+    }
+
+    @GetMapping("/admin/stats")
+    public Map<String, Long> stats() {
+        return Map.of("users", users.count(), "quizzes", quizzes.count(), "pending", quizzes.pending(), "attempts", attempts.count());
+    }
+
+    private User sessionUser(HttpSession session) {
+        return (User) session.getAttribute(ApiSessionInterceptor.USER_SESSION_ATTRIBUTE);
+    }
+
+    private com.quizcraft.model.Models.Quiz requireQuiz(long id) {
+        var quiz = quizzes.one(id);
+        if (quiz == null) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Quiz not found");
+        }
+        return quiz;
+    }
 }

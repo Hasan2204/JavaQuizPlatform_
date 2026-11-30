@@ -1,1 +1,129 @@
-const u=JSON.parse(localStorage.user||'null');if(!u)location='/';hello.textContent=`Hello, ${u.name} 👋`;role.textContent=u.role;if(u.role!=='ADMIN')usersBtn.style.display='none';async function api(x,o){return fetch(x,o).then(r=>r.json())}async function page(p){if(p==='home'){let s=u.role==='ADMIN'?await api('/api/admin/stats'):null;content.innerHTML=s?`<div class="stats"><div class="stat">Users<b>${s.users}</b></div><div class="stat">Quizzes<b>${s.quizzes}</b></div><div class="stat">Pending<b>${s.pending}</b></div><div class="stat">Attempts<b>${s.attempts}</b></div></div><div class="panel"><h2>System overview</h2><p>Manage users, quiz content, approvals and platform activity.</p></div>`:`<div class="panel"><h2>Welcome to QuizCraft</h2><p>Select Quizzes to start learning and testing your Java skills.</p></div>`}else if(p==='quizzes'){let qs=await api('/api/quizzes'+(u.role==='PARTICIPANT'?'?status=APPROVED':''));content.innerHTML=`<div class="panel"><h2>${u.role==='PARTICIPANT'?'Available Quizzes':'Quiz Management'}</h2><div class="grid">${qs.map(q=>`<div class="quizItem"><h3>${q.title}</h3><p>${q.description||''}</p><p>${q.questionCount} questions · ${q.durationMinutes} min</p><span class="badge">${q.status}</span>${u.role==='PARTICIPANT'?`<p><button onclick="start(${q.id})">Start Quiz</button></p>`:''}${u.role==='ADMIN'&&q.status==='PENDING'?`<div class="actions"><button onclick="status(${q.id},'APPROVED')">Approve</button><button onclick="status(${q.id},'REJECTED')">Reject</button></div>`:''}</div>`).join('')}</div></div>`}else if(p==='results'){let r=await api('/api/attempts/user/'+u.id);content.innerHTML=`<div class="panel"><h2>Performance Report</h2><table class="table"><tr><th>Quiz</th><th>Correct</th><th>Score</th><th>Percentage</th></tr>${r.map(x=>`<tr><td>${x.quizTitle}</td><td>${x.correctAnswers}/${x.totalQuestions}</td><td>${x.score}</td><td>${x.percentage}%</td></tr>`).join('')}</table></div>`}else if(p==='users'){let r=await api('/api/users');content.innerHTML=`<div class="panel"><h2>User Management</h2><table class="table"><tr><th>Name</th><th>Email</th><th>Role</th></tr>${r.map(x=>`<tr><td>${x.name}</td><td>${x.email}</td><td>${x.role}</td></tr>`).join('')}</table></div>`}}async function status(id,s){await api('/api/quizzes/'+id+'/status',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({status:s})});page('quizzes')}function start(id){location='/quiz.html?id='+id}function logout(){localStorage.removeItem('user');location='/'}page('home');
+const content = document.querySelector("#content");
+const hello = document.querySelector("#hello");
+const roleBadge = document.querySelector("#role");
+const pageDescription = document.querySelector("#page-description");
+const usersNav = document.querySelector("#users-nav");
+const resultsNav = document.querySelector("#results-nav");
+let currentUser;
+
+function escapeHtml(value) {
+  return String(value ?? "").replace(/[&<>"']/g, (character) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+  })[character]);
+}
+
+async function api(url, options = {}) {
+  const response = await fetch(url, { credentials: "same-origin", ...options });
+  const payload = await response.json().catch(() => ({}));
+  if (response.status === 401) {
+    window.location.replace("/");
+    throw new Error("Your session has ended. Sign in again.");
+  }
+  if (!response.ok) throw new Error(payload.message || payload.error || "The request could not be completed.");
+  return payload;
+}
+
+function showError(error) {
+  content.innerHTML = `<section class="panel error-panel"><h2>Something went wrong</h2><p>${escapeHtml(error.message)}</p><button type="button" data-retry>Try again</button></section>`;
+  content.querySelector("[data-retry]").addEventListener("click", () => page("home"));
+}
+
+async function page(name) {
+  content.innerHTML = '<p class="loading">Loading…</p>';
+  try {
+    if (name === "home") {
+      pageDescription.textContent = "Your QuizCraft activity and tools.";
+      if (currentUser.role === "ADMIN") {
+        const stats = await api("/api/admin/stats");
+        content.innerHTML = `
+          <section class="stats" aria-label="Platform statistics">
+            <div class="stat">Users<strong>${Number(stats.users)}</strong></div>
+            <div class="stat">Quizzes<strong>${Number(stats.quizzes)}</strong></div>
+            <div class="stat">Pending review<strong>${Number(stats.pending)}</strong></div>
+            <div class="stat">Attempts<strong>${Number(stats.attempts)}</strong></div>
+          </section>
+          <section class="panel"><h2>Platform overview</h2><p>Review submitted quizzes and manage registered users.</p></section>`;
+      } else if (currentUser.role === "CREATOR") {
+        content.innerHTML = '<section class="panel"><h2>Creator workspace</h2><p>Review the quizzes associated with your account.</p></section>';
+      } else {
+        content.innerHTML = '<section class="panel"><h2>Participant workspace</h2><p>Choose an approved quiz to begin. Your submitted results appear under Performance.</p></section>';
+      }
+      return;
+    }
+
+    if (name === "quizzes") {
+      pageDescription.textContent = "Approved quizzes are available to participants.";
+      const quizzes = await api("/api/quizzes");
+      const cards = quizzes.map((quiz) => `
+        <article class="quizItem">
+          <h3>${escapeHtml(quiz.title)}</h3>
+          <p>${escapeHtml(quiz.description || "No description provided.")}</p>
+          <p class="muted">${Number(quiz.questionCount)} questions · ${Number(quiz.durationMinutes)} minutes</p>
+          <span class="badge">${escapeHtml(quiz.status)}</span>
+          ${currentUser.role === "PARTICIPANT" ? `<button class="start-button" type="button" data-start="${Number(quiz.id)}">Start quiz</button>` : ""}
+          ${currentUser.role === "ADMIN" && quiz.status === "PENDING" ? `
+            <div class="actions">
+              <button type="button" data-status="APPROVED" data-quiz="${Number(quiz.id)}">Approve</button>
+              <button type="button" class="button-secondary" data-status="REJECTED" data-quiz="${Number(quiz.id)}">Reject</button>
+            </div>` : ""}
+        </article>`).join("");
+      content.innerHTML = `<section class="panel"><h2>${currentUser.role === "PARTICIPANT" ? "Available quizzes" : "Quiz management"}</h2>${cards ? `<div class="grid">${cards}</div>` : '<p class="empty-state">No quizzes are available in this view.</p>'}</section>`;
+      content.querySelectorAll("[data-start]").forEach((button) => button.addEventListener("click", () => {
+        window.location.assign(`/quiz.html?id=${encodeURIComponent(button.dataset.start)}`);
+      }));
+      content.querySelectorAll("[data-status]").forEach((button) => button.addEventListener("click", () => reviewQuiz(button)));
+      return;
+    }
+
+    if (name === "results") {
+      pageDescription.textContent = "Your submitted quiz attempts.";
+      const results = await api(`/api/attempts/user/${currentUser.id}`);
+      const rows = results.map((result) => `<tr><td>${escapeHtml(result.quizTitle)}</td><td>${Number(result.correctAnswers)} / ${Number(result.totalQuestions)}</td><td>${Number(result.score)}</td><td>${Number(result.percentage)}%</td></tr>`).join("");
+      content.innerHTML = `<section class="panel"><h2>Performance report</h2><div class="table-wrap"><table class="table"><thead><tr><th>Quiz</th><th>Correct</th><th>Score</th><th>Percentage</th></tr></thead><tbody>${rows || '<tr><td colspan="4" class="empty-state">No submitted attempts yet.</td></tr>'}</tbody></table></div></section>`;
+      return;
+    }
+
+    if (name === "users") {
+      pageDescription.textContent = "Registered QuizCraft accounts.";
+      const users = await api("/api/users");
+      const rows = users.map((user) => `<tr><td>${escapeHtml(user.name)}</td><td>${escapeHtml(user.email)}</td><td>${escapeHtml(user.role)}</td></tr>`).join("");
+      content.innerHTML = `<section class="panel"><h2>User management</h2><div class="table-wrap"><table class="table"><thead><tr><th>Name</th><th>Email</th><th>Role</th></tr></thead><tbody>${rows}</tbody></table></div></section>`;
+    }
+  } catch (error) {
+    showError(error);
+  }
+}
+
+async function reviewQuiz(button) {
+  button.disabled = true;
+  try {
+    await api(`/api/quizzes/${button.dataset.quiz}/status`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ status: button.dataset.status }),
+    });
+    await page("quizzes");
+  } catch (error) {
+    showError(error);
+  }
+}
+
+document.querySelectorAll("[data-page]").forEach((button) => button.addEventListener("click", () => page(button.dataset.page)));
+document.querySelector("#logout-button").addEventListener("click", async () => {
+  try { await api("/api/auth/logout", { method: "POST" }); } finally { window.location.replace("/"); }
+});
+
+async function init() {
+  try {
+    currentUser = await api("/api/auth/me");
+    hello.textContent = `Hello, ${currentUser.name}`;
+    roleBadge.textContent = currentUser.role;
+    usersNav.hidden = currentUser.role !== "ADMIN";
+    resultsNav.hidden = currentUser.role !== "PARTICIPANT";
+    await page("home");
+  } catch (error) {
+    showError(error);
+  }
+}
+
+init();

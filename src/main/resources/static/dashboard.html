@@ -1,1 +1,34 @@
-<!doctype html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>QuizCraft Dashboard</title><link rel="stylesheet" href="/style.css"></head><body><div class="layout"><aside><div class="sideLogo"><span class="mark sm">Q</span> QuizCraft</div><button onclick="page('home')">Dashboard</button><button onclick="page('quizzes')">Quizzes</button><button onclick="page('results')">Performance</button><button id="usersBtn" onclick="page('users')">Users</button><button onclick="logout()" class="logout">Log out</button></aside><main><header><div><h1 id="hello"></h1><p>Manage your quiz activity.</p></div><span id="role" class="pill"></span></header><div id="content"></div></main></div><script src="/dashboard.js"></script></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>QuizCraft | Dashboard</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <div class="layout">
+    <aside class="sidebar" aria-label="Main navigation">
+      <div class="sideLogo"><span class="mark sm" aria-hidden="true">Q</span> QuizCraft</div>
+      <nav>
+        <button type="button" data-page="home">Dashboard</button>
+        <button type="button" data-page="quizzes">Quizzes</button>
+        <button type="button" data-page="results" id="results-nav">Performance</button>
+        <button type="button" data-page="users" id="users-nav">Users</button>
+      </nav>
+      <button type="button" id="logout-button" class="logout">Log out</button>
+    </aside>
+    <main class="dashboard-main">
+      <header class="page-header">
+        <div>
+          <h1 id="hello">Loading dashboard…</h1>
+          <p id="page-description">QuizCraft activity and administration.</p>
+        </div>
+        <span id="role" class="pill"></span>
+      </header>
+      <div id="content" aria-live="polite"><p class="loading">Loading…</p></div>
+    </main>
+  </div>
+  <script src="/dashboard.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,46 @@
+# Review 2 test plan and results
+
+## Automated test scope
+
+The suite uses JUnit 5 and Spring's mock servlet types. Repository dependencies are stubbed, so the tests do not access MySQL, alter data, or depend on production accounts.
+
+| Area | Check | Result |
+|---|---|---|
+| Authentication | BCrypt accepts a valid hash and returns a safe user record | Pass |
+| Authentication | Invalid and missing passwords are rejected | Pass |
+| Session | Successful login creates a server session with the user identity | Pass |
+| Session | Failed login does not create a session | Pass |
+| Session | Logout invalidates the server session | Pass |
+| Access control | Unauthenticated API request returns 401 | Pass |
+| Admin access | Participant cannot read the admin user endpoint | Pass |
+| Admin access | Creator cannot approve or reject a quiz | Pass |
+| Creator access | Participant cannot create a quiz | Pass |
+| Participant access | Creator cannot submit a participant attempt | Pass |
+| Results access | Participant can read own results but not another user's | Pass |
+
+**Executed result:** `mvn test` completed with 11 tests, 0 failures, 0 errors, and 0 skipped. The tests ran under the available Java 26 runtime while compiling source with `--release 21`; the repository requires Java 21 for normal use.
+
+`mvn clean test` was attempted twice but Maven's clean goal could not delete the pre-existing `target/test-classes` reparse-point directory. `mvn test` then compiled the changed source and executed the tests successfully. The clean command result is therefore not reported as passing.
+
+## Manual and integration test plan
+
+Use a disposable development database whose exported DDL has first been reconciled with the supplied diagram and repository queries. Do not use production data.
+
+| ID | Role | Scenario | Expected result | Current status |
+|---|---|---|---|---|
+| AUTH-01 | All | Submit valid credentials | 200 response, safe user identity, session cookie |
+| AUTH-02 | All | Submit an invalid password | Login rejected; no authenticated session |
+| AUTH-03 | All | Call a protected API without a session | HTTP 401 |
+| AUTH-04 | All | Log out and reuse the old session | Session invalidated; protected API returns 401 |
+| ADM-01 | Admin | List users and dashboard statistics | Data returned from verified schema |
+| ADM-02 | Admin | Approve and reject pending quizzes | Status updated and visible in list |
+| ADM-03 | Participant/Creator | Call admin actions directly | HTTP 403 |
+| CRE-01 | Creator | Create a quiz with valid questions | Quiz and questions persist together |
+| CRE-02 | Creator | Read a quiz owned by another creator | Not found; no quiz details disclosed |
+| CRE-03 | Creator | Edit or archive a quiz | Not available; endpoints are not implemented |
+| PAR-01 | Participant | List and open quizzes | Approved quizzes only; correct answers remain hidden |
+| PAR-02 | Participant | Submit one answer per question | Attempt and answer rows persist; result is calculated |
+| PAR-03 | Participant | Read another user's report | HTTP 403 |
+| TIME-01 | Participant | Submit after the deadline | Not implemented in the checked-in source; no server deadline or `EXPIRED` persistence exists |
+
+The integration rows remain unexecuted because local MySQL authentication failed and the provided ER diagram differs from the checked-in SQL. A desktop screenshot of the actual login page is in `docs/screenshots/quizcraft-login.jpg`. The responsive CSS received a source review at wide and narrow breakpoints; tablet and mobile browser interaction tests were not run.
