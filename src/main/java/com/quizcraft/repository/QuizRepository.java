@@ -39,17 +39,25 @@ public class QuizRepository {
 
     public List<Question> questions(long quizId, boolean includeAnswers) {
         var questions = db.query(
-                "SELECT id,quiz_id,question_text,correct_option FROM questions WHERE quiz_id=? ORDER BY id",
-                (row, index) -> new Question(
-                        row.getLong(1), row.getLong(2), row.getString(3), List.of(),
-                        includeAnswers ? row.getInt(4) : -1),
+                "SELECT id,quiz_id,question_text FROM questions WHERE quiz_id=? ORDER BY id",
+                (row, index) -> new Question(row.getLong(1), row.getLong(2), row.getString(3), List.of(), -1),
                 quizId);
         return questions.stream().map(question -> {
-            var options = db.query(
-                    "SELECT option_text FROM question_options WHERE question_id=? ORDER BY option_order",
-                    (row, index) -> row.getString(1),
+            var optionRows = db.query(
+                    "SELECT option_text,is_correct FROM question_options WHERE question_id=? ORDER BY option_order,id",
+                    (row, index) -> new OptionRow(row.getString(1), row.getBoolean(2)),
                     question.id());
-            return new Question(question.id(), question.quizId(), question.questionText(), options, question.correctOption());
+            List<String> options = optionRows.stream().map(OptionRow::text).toList();
+            int correctOption = -1;
+            if (includeAnswers) {
+                for (int index = 0; index < optionRows.size(); index++) {
+                    if (optionRows.get(index).correct()) {
+                        correctOption = index;
+                        break;
+                    }
+                }
+            }
+            return new Question(question.id(), question.quizId(), question.questionText(), options, correctOption);
         }).toList();
     }
 
@@ -67,8 +75,8 @@ public class QuizRepository {
         long questionId = db.queryForObject("SELECT LAST_INSERT_ID()", Long.class);
         for (int index = 0; index < options.size(); index++) {
             db.update(
-                    "INSERT INTO question_options(question_id,option_order,option_text) VALUES(?,?,?)",
-                    questionId, index, options.get(index));
+                    "INSERT INTO question_options(question_id,option_order,option_text,is_correct) VALUES(?,?,?,?)",
+                    questionId, index + 1, options.get(index), index == correctOption);
         }
     }
 
@@ -122,6 +130,8 @@ public class QuizRepository {
                 row.getLong(1), row.getString(2), row.getString(3), row.getInt(4), row.getString(5),
                 row.getLong(6), row.getString(7), row.getInt(8));
     }
+
+    private record OptionRow(String text, boolean correct) {}
 
     public void status(long id, String status) {
         db.update("UPDATE quizzes SET status=? WHERE id=?", status, id);

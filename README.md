@@ -2,7 +2,7 @@
 
 QuizCraft is a Java web application for creating and taking quizzes. It pairs a Spring Boot REST API with a small HTML, CSS, and vanilla JavaScript interface, and uses MySQL through Spring JDBC.
 
-> **Schema note:** The supplied ER diagram and the checked-in `database/schema.sql` describe different column layouts. The diagram is included for review, but the live MySQL schema could not be authenticated from this checkout. Do not run the legacy SQL file against an existing database. See [database notes](docs/database.md) before setting up or changing a database.
+> **Schema note:** Read-only metadata inspection confirmed that the live MySQL tables follow the supplied ER diagram. The checked-in `database/schema.sql` is a legacy layout and does not match that database. Do not run it against an existing database. Quiz authoring now stores answer keys in `question_options.is_correct`; participant attempt persistence still needs schema alignment. See [database notes](docs/database.md).
 
 ## Features in this checkout
 
@@ -71,7 +71,7 @@ See [docs/database.md](docs/database.md) for the table and relationship summary 
 ## Database setup
 
 1. Create or select the database named `quiz_platform_db`.
-2. Obtain a schema export from the MySQL instance that matches the supplied ER diagram and the application's repository queries.
+2. For a new database, use a verified DDL export matching the supplied ER diagram; the checked-in legacy `database/schema.sql` is not suitable.
 3. Review and align that schema before importing it into a new development database.
 
 `spring.sql.init.mode=never` disables automatic SQL initialization. The checked-in `database/schema.sql` is a legacy layout and is not a verified setup script for the schema in the ER image. Do not run it against the existing database. `database/seed.sql` is intentionally disabled for the same reason.

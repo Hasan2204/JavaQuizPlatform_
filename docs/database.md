@@ -2,7 +2,7 @@
 
 ## Evidence and verification status
 
-`QuizCraft_ER_Diagram.png` is the diagram supplied for this review. It depicts nine tables and the columns listed below. The image is preserved as supplied. It has not been confirmed against a live MySQL instance: the local server accepted TCP connections, but the configured account was rejected and no `DB_PASSWORD` environment variable was available. No SQL was run against the database.
+`QuizCraft_ER_Diagram.png` is the diagram supplied for this review. A read-only `information_schema` metadata query verified all nine table names, their columns, and the foreign keys against the local MySQL database. No existing application rows were read or modified during that inspection. The diagram's core quiz and attempt columns match the live database.
 
 The checked-in `database/schema.sql` also defines nine tables, but its column layout differs materially from the supplied diagram and from parts of the Java repository code. Treat this document as a transcription of the supplied diagram, not a verified schema export.
 
@@ -35,12 +35,12 @@ Types shown in the diagram include integer IDs, `varchar`, `text`, `timestamp`/`
 
 ## Differences from the checked-in SQL and Java
 
-The current `database/schema.sql` uses a simpler legacy layout. Examples:
+The checked-in `database/schema.sql` and some Java repositories use a legacy layout that differs from the verified live schema. Examples:
 
-- It stores the answer key as `questions.correct_option`; the supplied diagram instead marks correct rows in `question_options.is_correct`.
+- It stores the answer key as `questions.correct_option`; the live schema and supplied diagram instead mark correct rows in `question_options.is_correct`. `QuizRepository` authoring and question-reading now use `is_correct`.
 - It stores attempt ownership in `quiz_attempts.user_id` and has no `start_time`, `end_time`, or `status` columns; the diagram uses `participant_id` and shows those fields.
 - It stores `attempt_answers.selected_option` as an integer; the diagram shows a foreign key named `selected_option_id` and additional evaluation fields.
 - It defines simpler `messages` and `reminders` columns than the diagram.
-- `AttemptRepository` and `QuizRepository` contain queries for the legacy columns, so the Java code must be aligned before it can be claimed compatible with the supplied schema.
+- `AttemptRepository` still queries legacy attempt columns such as `user_id`, `total_questions`, and `selected_option`. Participant attempt submission/results therefore remain incompatible with the live schema until that repository is updated.
 
-Do not run `database/schema.sql` or `database/seed.sql` against an existing database. `spring.sql.init.mode=never` remains configured. A data-free `SHOW CREATE TABLE` export is the next evidence needed to reconcile the diagram, SQL, and repositories.
+Do not run `database/schema.sql` or `database/seed.sql` against an existing database. `spring.sql.init.mode=never` remains configured. The first creator submission exposed the `questions.correct_option` mismatch and rolled back; the authoring repository was then updated to use `question_options.is_correct`. Retest quiz creation and admin approval in the browser. Attempt persistence and the unimplemented messaging/reminder queries still need alignment.
