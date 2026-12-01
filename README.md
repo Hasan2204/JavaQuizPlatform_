@@ -108,6 +108,11 @@ mvn spring-boot:run
 ```
 
 Open [http://localhost:8080/](http://localhost:8080/).
+| Role | Email | Password |
+|---|---|---|
+| Admin | `admin@example.com` | `Admin123!` |
+| Creator | `creator@example.com` | `Creator123!` |
+| Participant | `participant@example.com` | `Participant123!` |
 
 ## Tests
 
