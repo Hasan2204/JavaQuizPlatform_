@@ -67,13 +67,12 @@ See [docs/database.md](docs/database.md) for the table and relationship summary 
 
 - Java 21 (JDK)
 - Maven 3.9 or later
-- MySQL 8
 
 ## Database setup
 
-For a fresh local development database, import `database/local-dev-schema.sql` in MySQL Workbench or run it with the MySQL command-line client. It creates the core tables used by the current application. Do not run it against a database that contains data. The checked-in `database/schema.sql` is a legacy layout and is not compatible with the current repositories.
+The default setup uses an embedded H2 database stored in the project's `data/` folder. It creates the core tables automatically, so no MySQL installation, database import, or database password is needed. Each laptop has its own local database; the same demo logins are created on each one.
 
-The app does not initialize the database automatically. Keep `spring.sql.init.mode=never`; import the local schema once, then start the app with the MySQL password set in `DB_PASSWORD`.
+To use MySQL instead, install MySQL 8, create `quiz_platform_db`, import `database/local-dev-schema.sql` into that fresh database, and set `DB_URL`, `DB_USERNAME`, and `DB_PASSWORD`. Do not run that setup script against a database that contains data. The checked-in `database/schema.sql` is a legacy layout and is not compatible with the current repositories.
 
 ## Environment variables
 
@@ -81,16 +80,16 @@ Set connection details in the process environment. Never put the real values in 
 
 | Variable | Purpose | Default |
 |---|---|---|
-| `DB_URL` | JDBC URL | `jdbc:mysql://localhost:3306/quiz_platform_db` |
-| `DB_USERNAME` | MySQL username | `root` |
-| `DB_PASSWORD` | MySQL password | Required |
+| `DB_URL` | Optional JDBC URL override to use MySQL | `jdbc:h2:file:./data/quiz_platform_db;MODE=MySQL;DB_CLOSE_ON_EXIT=FALSE` |
+| `DB_USERNAME` | Database username | `sa` for embedded H2; `root` for a typical MySQL setup |
+| `DB_PASSWORD` | Database password | Blank for embedded H2; set it for MySQL |
 | `QUIZCRAFT_DEMO_ACCOUNTS` | Seed the built-in local demo accounts | `true` |
 | `QUIZCRAFT_ADMIN_EMAIL` / `QUIZCRAFT_ADMIN_PASSWORD` | Override the initial admin login | `admin@example.com` / `Admin123!` |
 | `QUIZCRAFT_CREATOR_EMAIL` / `QUIZCRAFT_CREATOR_PASSWORD` | Override the initial creator login | `creator@example.com` / `Creator123!` |
 | `QUIZCRAFT_PARTICIPANT_EMAIL` / `QUIZCRAFT_PARTICIPANT_PASSWORD` | Override the initial participant login | `participant@example.com` / `Participant123!` |
 | `QUIZCRAFT_ADMIN_NAME`, `QUIZCRAFT_CREATOR_NAME`, `QUIZCRAFT_PARTICIPANT_NAME` | Optional account display names | Role name |
 
-For PowerShell, enter the database password without saving it to a file:
+For a MySQL setup, enter the database password without saving it to a file:
 
 ```powershell
 $securePassword = Read-Host 'MySQL password' -AsSecureString
@@ -98,14 +97,13 @@ $credential = [System.Management.Automation.PSCredential]::new('local', $secureP
 $env:DB_PASSWORD = $credential.GetNetworkCredential().Password
 ```
 
-On startup, the application creates these three demo users or resets their demo password and role if those email addresses already exist. Passwords are stored as BCrypt hashes. The example.com addresses are login IDs only, not Gmail mailboxes. A separate MySQL database on another computer gets the same demo logins. Accounts configured through `QUIZCRAFT_*` environment variables are only inserted when their email is absent. Override the demo credentials with the matching email/password variables, or disable built-in demo accounts with `QUIZCRAFT_DEMO_ACCOUNTS=false` before deploying to a shared or public server.
+On startup, the application creates these three demo users or resets their demo password and role if those email addresses already exist. Passwords are stored as BCrypt hashes. The example.com addresses are login IDs only, not Gmail mailboxes. Each laptop gets its own embedded database and the same demo logins. Accounts configured through `QUIZCRAFT_*` environment variables are only inserted when their email is absent. Override the demo credentials with the matching email/password variables, or disable built-in demo accounts with `QUIZCRAFT_DEMO_ACCOUNTS=false` before deploying to a shared or public server.
 
 ## Run the application
 
-From the repository root, after importing `database/local-dev-schema.sql` and setting `DB_PASSWORD` for the MySQL server on that computer:
+From the repository root, run:
 
 ```powershell
-mvn clean test
 mvn spring-boot:run
 ```
 
@@ -122,7 +120,7 @@ Run `mvn clean test`. The current automated tests cover BCrypt login outcomes, s
 - API requests require an authenticated session, with role restrictions applied server-side.
 - Participants only see approved quizzes and their own result records; creators only see quizzes they own.
 - Login inputs and quiz payloads receive validation; quiz creation is transactional.
-- Local database credentials come from environment variables. Logs, build output, local properties, environment files, and common IDE files are ignored by Git.
+- MySQL credentials come from environment variables when MySQL is selected. The default H2 database stays in the ignored local `data/` folder. Logs, build output, local properties, environment files, and common IDE files are ignored by Git.
 
 ## Known limitations
 

@@ -4,7 +4,10 @@ import com.quizcraft.model.Models.CreateQuizRequest;
 import com.quizcraft.model.Models.Question;
 import com.quizcraft.model.Models.Quiz;
 import java.util.List;
+import java.util.Objects;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.support.GeneratedKeyHolder;
+import org.springframework.jdbc.support.KeyHolder;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -62,17 +65,15 @@ public class QuizRepository {
     }
 
     public long create(long creatorId, String title, String description, int durationMinutes) {
-        db.update(
+        return insertAndReturnId(
                 "INSERT INTO quizzes(title,description,duration_minutes,status,creator_id) VALUES(?,?,?,'PENDING',?)",
                 title, description, durationMinutes, creatorId);
-        return db.queryForObject("SELECT LAST_INSERT_ID()", Long.class);
     }
 
     public void addQuestion(long quizId, String text, List<String> options, int correctOption) {
-        db.update(
+        long questionId = insertAndReturnId(
                 "INSERT INTO questions(quiz_id,question_text) VALUES(?,?)",
                 quizId, text);
-        long questionId = db.queryForObject("SELECT LAST_INSERT_ID()", Long.class);
         for (int index = 0; index < options.size(); index++) {
             db.update(
                     "INSERT INTO question_options(question_id,option_order,option_text,is_correct) VALUES(?,?,?,?)",
@@ -156,5 +157,17 @@ public class QuizRepository {
 
     public long pending() {
         return db.queryForObject("SELECT COUNT(*) FROM quizzes WHERE status='PENDING'", Long.class);
+    }
+
+    private long insertAndReturnId(String sql, Object... values) {
+        KeyHolder keyHolder = new GeneratedKeyHolder();
+        db.update(connection -> {
+            var statement = connection.prepareStatement(sql, new String[] {"id"});
+            for (int index = 0; index < values.length; index++) {
+                statement.setObject(index + 1, values[index]);
+            }
+            return statement;
+        }, keyHolder);
+        return Objects.requireNonNull(keyHolder.getKey(), "The database did not return a generated ID").longValue();
     }
 }

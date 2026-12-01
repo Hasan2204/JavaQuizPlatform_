@@ -3,7 +3,10 @@ package com.quizcraft.repository;
 import com.quizcraft.model.Models.Result;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.support.GeneratedKeyHolder;
+import org.springframework.jdbc.support.KeyHolder;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -53,11 +56,10 @@ public class AttemptRepository {
                 quizId);
         boolean passed = percentage >= (passingPercentage == null ? 0 : passingPercentage);
 
-        db.update(
+        long attemptId = insertAndReturnId(
                 "INSERT INTO quiz_attempts(quiz_id,participant_id,start_time,end_time,time_taken_seconds,status,total_score,max_score,percentage,is_passed) " +
                         "VALUES(?,?,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP,0,'COMPLETED',?,?,?,?)",
                 quizId, participantId, totalScore, maxScore, percentage, passed);
-        long attemptId = db.queryForObject("SELECT LAST_INSERT_ID()", Long.class);
         for (ScoredAnswer answer : scoredAnswers) {
             db.update(
                     "INSERT INTO attempt_answers(attempt_id,question_id,selected_option_id,is_correct,marks_awarded) VALUES(?,?,?,?,?)",
@@ -89,4 +91,16 @@ public class AttemptRepository {
     private record QuestionMark(long id, int marks) {}
     private record StoredOption(long id, boolean correct) {}
     private record ScoredAnswer(long questionId, long optionId, boolean correct, int marksAwarded) {}
+
+    private long insertAndReturnId(String sql, Object... values) {
+        KeyHolder keyHolder = new GeneratedKeyHolder();
+        db.update(connection -> {
+            var statement = connection.prepareStatement(sql, new String[] {"id"});
+            for (int index = 0; index < values.length; index++) {
+                statement.setObject(index + 1, values[index]);
+            }
+            return statement;
+        }, keyHolder);
+        return Objects.requireNonNull(keyHolder.getKey(), "The database did not return a generated ID").longValue();
+    }
 }
