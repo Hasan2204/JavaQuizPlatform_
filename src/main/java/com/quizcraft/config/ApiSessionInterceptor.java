@@ -55,6 +55,15 @@ public class ApiSessionInterceptor implements HandlerInterceptor {
             writeError(response, HttpServletResponse.SC_FORBIDDEN, "Participant role required");
             return false;
         }
+        if ("POST".equals(method) && path.matches("/api/quizzes/\\d+/attempts") && !"PARTICIPANT".equals(user.role())) {
+            writeError(response, HttpServletResponse.SC_FORBIDDEN, "Participant role required");
+            return false;
+        }
+        if (path.matches("/api/attempts/\\d+(/answers|/submit)?")
+                && !"PARTICIPANT".equals(user.role())) {
+            writeError(response, HttpServletResponse.SC_FORBIDDEN, "Participant role required");
+            return false;
+        }
         if (path.matches("/api/attempts/user/\\d+") && "GET".equals(method)) {
             long requestedUserId = Long.parseLong(path.substring(path.lastIndexOf('/') + 1));
             if (!"ADMIN".equals(user.role()) && (!"PARTICIPANT".equals(user.role()) || requestedUserId != user.id())) {

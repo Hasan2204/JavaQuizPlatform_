@@ -16,7 +16,7 @@ QuizCraft is a Java web application for creating and taking quizzes. It pairs a 
 - Participant listing of approved quizzes, answer submission, and personal result history
 - Responsive login, dashboard, and quiz-taking pages
 
-Quiz archiving, messaging, reminders, a leaderboard, and server-enforced attempt deadlines are not implemented in the checked-in source. The browser shows quiz duration as information; it does not enforce a timer. These limits are described in [the review notes](docs/test-plan.md).
+Timed quiz attempts use the creator's duration as a server-recorded deadline. The participant sees a countdown, answers are saved as they are selected, and the app submits the saved answers when time expires. Quiz archiving, messaging, reminders, and a leaderboard are not implemented. See [the review notes](docs/test-plan.md).
 
 ## Technology stack
 
@@ -116,7 +116,7 @@ Open [http://localhost:8080/](http://localhost:8080/).
 
 ## Tests
 
-Run `mvn clean test`. The current automated tests cover BCrypt login outcomes, safe session creation and invalidation, unauthenticated access, role denials, and participant result ownership. They use stubs and do not connect to a production database. They do not verify database persistence, quiz approval workflows, full browser behavior, or attempt deadlines. See [docs/test-plan.md](docs/test-plan.md) for the test matrix and current results.
+Run `mvn clean test`. The current automated tests cover BCrypt login outcomes, safe session creation and invalidation, unauthenticated access, role denials, and participant result ownership. They use stubs and do not connect to a production database. They do not verify database persistence, quiz approval workflows, full browser behavior, or the timed-attempt lifecycle. See [docs/test-plan.md](docs/test-plan.md) for the test matrix and current results.
 
 ## Security measures
 
@@ -131,7 +131,7 @@ Run `mvn clean test`. The current automated tests cover BCrypt login outcomes, s
 
 - The local database could not be authenticated, so the live schema and any persistent data remain unverified.
 - `database/schema.sql` remains a legacy layout. `database/local-dev-schema.sql` supports the current core application on a fresh local database; it does not set up the unimplemented messaging and reminder flows.
-- The timer is not enforced by the server. The current attempt schema and repository do not record an expiry or `EXPIRED` status.
+- Automated integration coverage for timed attempts is still needed. The attempt deadline is stored in the existing `quiz_attempts.end_time` column while the status is `IN_PROGRESS`; finishing the attempt replaces it with the actual end time.
 - Quiz archive endpoints and the messaging, reminder, and leaderboard flows are absent from the current source.
 - The public Git remote could not be reached during this review, so its state and synchronization remain unchecked.
 

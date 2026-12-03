@@ -9,6 +9,7 @@ import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.util.List;
+import java.util.Map;
 
 public final class Models {
     private Models() {}
@@ -40,6 +41,20 @@ public final class Models {
             int correctAnswers,
             int score,
             int percentage) {}
+
+    public record AttemptSession(
+            long attemptId,
+            long deadlineEpochMillis,
+            long remainingSeconds,
+            String status,
+            Map<Integer, Integer> answers,
+            Result result) {}
+
+    public record AnswerUpdate(
+            @Min(0) int questionIndex,
+            @Min(0) int selectedOptionIndex) {}
+
+    public record FinishAttemptRequest(@NotNull List<Integer> answers) {}
 
     public record Message(long id, long senderId, String senderName, long receiverId, String receiverName, String text, String createdAt) {}
 

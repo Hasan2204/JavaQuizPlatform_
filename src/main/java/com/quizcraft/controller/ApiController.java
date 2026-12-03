@@ -2,11 +2,12 @@ package com.quizcraft.controller;
 
 import com.quizcraft.config.ApiSessionInterceptor;
 import com.quizcraft.model.Models.CreateQuizRequest;
+import com.quizcraft.model.Models.AnswerUpdate;
+import com.quizcraft.model.Models.FinishAttemptRequest;
 import com.quizcraft.model.Models.LoginRequest;
 import com.quizcraft.model.Models.LoginResponse;
 import com.quizcraft.model.Models.Question;
 import com.quizcraft.model.Models.Result;
-import com.quizcraft.model.Models.SubmitAttemptRequest;
 import com.quizcraft.model.Models.User;
 import com.quizcraft.repository.AttemptRepository;
 import com.quizcraft.repository.QuizRepository;
@@ -163,23 +164,33 @@ public class ApiController {
         return Map.of("success", true);
     }
 
-    @PostMapping("/attempts")
-    public Result submit(@Valid @RequestBody SubmitAttemptRequest request, HttpSession session) {
-        var quiz = requireQuiz(request.quizId());
-        if (!"APPROVED".equals(quiz.status())) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Quiz not found");
-        }
-        List<Question> questions = quizzes.questions(quiz.id(), false);
-        if (request.answers().size() != questions.size()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Provide one answer for each question");
-        }
-        for (int index = 0; index < questions.size(); index++) {
-            int selectedOption = request.answers().get(index);
-            if (selectedOption < 0 || selectedOption >= questions.get(index).options().size()) {
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Selected option is outside the option list");
-            }
-        }
-        return attempts.submit(sessionUser(session).id(), quiz.id(), request.answers());
+    @PostMapping("/quizzes/{quizId}/attempts")
+    public com.quizcraft.model.Models.AttemptSession startAttempt(@PathVariable long quizId, HttpSession session) {
+        var quiz = requireQuiz(quizId);
+        if (!"APPROVED".equals(quiz.status())) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Quiz not found");
+        return attempts.start(sessionUser(session).id(), quizId, quiz.durationMinutes());
+    }
+
+    @GetMapping("/attempts/{attemptId}")
+    public com.quizcraft.model.Models.AttemptSession attempt(@PathVariable long attemptId, HttpSession session) {
+        return attempts.session(attemptId, sessionUser(session).id());
+    }
+
+    @PutMapping("/attempts/{attemptId}/answers")
+    public Map<String, Boolean> saveAttemptAnswer(
+            @PathVariable long attemptId,
+            @Valid @RequestBody AnswerUpdate request,
+            HttpSession session) {
+        attempts.saveAnswer(sessionUser(session).id(), attemptId, request.questionIndex(), request.selectedOptionIndex());
+        return Map.of("success", true);
+    }
+
+    @PostMapping("/attempts/{attemptId}/submit")
+    public Result finishAttempt(
+            @PathVariable long attemptId,
+            @Valid @RequestBody FinishAttemptRequest request,
+            HttpSession session) {
+        return attempts.finish(sessionUser(session).id(), attemptId, request.answers());
     }
 
     @GetMapping("/attempts/user/{id}")
